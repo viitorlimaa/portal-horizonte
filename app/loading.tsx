@@ -1,0 +1,10 @@
+export default function Loading() {
+  return (
+    <main className="page-shell loading-page" aria-label="Carregando conteúdo">
+      <div className="skeleton skeleton-heading" />
+      <div className="skeleton-grid">
+        {Array.from({ length: 6 }, (_, index) => <div className="skeleton-card" key={index}><div className="skeleton skeleton-image" /><div className="skeleton skeleton-line" /><div className="skeleton skeleton-line short" /></div>)}
+      </div>
+    </main>
+  )
+}
