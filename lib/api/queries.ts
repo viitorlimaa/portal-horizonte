@@ -1,17 +1,56 @@
 import { apiFetch, listPath, ApiRequestError } from './client'
 import { mockNews, mockVideos, mockPodcasts, mockGalleries } from './mock-data'
 import { activeSorted, searchable } from './normalize'
+import { isResourceItem, validateApiDetail, validateApiList } from './validation'
 import type { ApiDetail, ApiList, AnyItem, Gallery, News, Podcast, Resource, Video } from './types'
-const mocks = { news: mockNews, videos: mockVideos, podcasts: mockPodcasts, galleries: mockGalleries }
+type ResourceItem<R extends Resource> = ({news:News;videos:Video;podcasts:Podcast;galleries:Gallery})[R]
+const mocks: { [R in Resource]: ApiList<ResourceItem<R>> } = { news: mockNews, videos: mockVideos, podcasts: mockPodcasts, galleries: mockGalleries }
 function resolveImage(source:string):string { if (/^https?:\/\//i.test(source)) return source; const configured=process.env.NEWS_IMAGE_BASE_URL; if (!configured) return source; try { const base=new URL(configured); if (base.protocol!=='https:') return source; return `${configured.replace(/\/$/,'')}/${source.replace(/^\/+/, '')}` } catch { return source } }
 function withResolvedImages<T extends AnyItem>(item:T):T { const resolved={...item,imagem:resolveImage(item.imagem)}; return ('pictures' in item ? {...resolved,pictures:item.pictures.map(picture=>({...picture,thumb:resolveImage(picture.thumb),thumbNail:resolveImage(picture.thumbNail)}))} : resolved) as T }
-export async function getList<R extends Resource>(resource:R,page=1,qtd=50):Promise<ApiList<({news:News;videos:Video;podcasts:Podcast;galleries:Gallery})[R]>> { const data=await apiFetch<ApiList<({news:News;videos:Video;podcasts:Podcast;galleries:Gallery})[R]>>(listPath(resource,page,qtd),mocks[resource] as ApiList<({news:News;videos:Video;podcasts:Podcast;galleries:Gallery})[R]>); return {...data,result:{...data.result,Data:activeSorted(data.result.Data).map(withResolvedImages)}} }
+export async function getList<R extends Resource>(
+  resource: R,
+  page = 1,
+  qtd = 50,
+): Promise<ApiList<ResourceItem<R>>> {
+  const isItem = (value: unknown): value is ResourceItem<R> =>
+    isResourceItem(value, resource)
+  const validate = (value: unknown) => validateApiList(value, isItem)
+  const data = await apiFetch(listPath(resource, page, qtd), mocks[resource], validate)
+  return {
+    ...data,
+    result: {
+      ...data.result,
+      Data: activeSorted(data.result.Data).map(withResolvedImages),
+    },
+  }
+}
 export const getNews=(page=1,qtd=50)=>getList('news',page,qtd)
 export const getVideos=(page=1,qtd=50)=>getList('videos',page,qtd)
 export const getPodcasts=(page=1,qtd=50)=>getList('podcasts',page,qtd)
 export const getGalleries=(page=1,qtd=50)=>getList('galleries',page,qtd)
-type ResourceItem<R extends Resource> = R extends 'news' ? News : R extends 'videos' ? Video : R extends 'podcasts' ? Podcast : Gallery
-export async function getDetail<R extends Resource>(resource:R,id:number):Promise<ResourceItem<R>|null> { const fallback=mocks[resource].result.Data.find(item=>item.id===id) as ResourceItem<R>|undefined; try { const result=await apiFetch<ApiDetail<ResourceItem<R>>|null>(`/${resource}/${id}`,fallback ? {result:fallback} : null); const item=result?.result; return item&&item.ativo!==false ? withResolvedImages(item) : null } catch(error) { if(error instanceof ApiRequestError && error.status===404) return null; throw error } }
+export async function getDetail<R extends Resource>(
+  resource: R,
+  id: number,
+): Promise<ResourceItem<R> | null> {
+  const isItem = (value: unknown): value is ResourceItem<R> =>
+    isResourceItem(value, resource)
+  const fallbackItem = mocks[resource].result.Data.find(isItem)
+  const fallback = fallbackItem ? { result: fallbackItem } : null
+  const validate = (value: unknown) => validateApiDetail(value, isItem)
+
+  try {
+    const result = await apiFetch<ApiDetail<ResourceItem<R>> | null>(
+      `/${resource}/${id}`,
+      fallback,
+      validate,
+    )
+    const item = result?.result
+    return item && item.ativo !== false ? withResolvedImages(item) : null
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 404) return null
+    throw error
+  }
+}
 export const getNewsById=(id:number)=>getDetail('news',id)
 export const getVideoById=(id:number)=>getDetail('videos',id)
 export const getPodcastById=(id:number)=>getDetail('podcasts',id)
