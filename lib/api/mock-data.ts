@@ -1,4 +1,5 @@
 import type { ApiList, News, Video, Podcast, Gallery } from './types'
+// Dados de demonstração podem aparecer em qualquer ambiente sem NEWS_API_URL ou após falha de rede, timeout ou 5xx.
 const img = (id: number) => `https://picsum.photos/seed/folha-${id}/1200/800`
 const common = (id: number, titulo: string, tags: string, imagem = img(id)) => ({ id, titulo, texto: `${titulo}. Uma nova cena movimenta o universo da cultura brasileira.\n\nEntre bastidores, sabores e boas histórias, a novidade reúne artistas e público em torno de experiências que merecem ser acompanhadas.\n\nA programação segue nos próximos dias, com novidades para quem acompanha entretenimento e gastronomia.`, imagem, dataPublicacao: new Date(Date.now() - id * 3600000).toISOString(), tags, link: 'https://www.uol.com.br/', ativo: true })
 export const mockNews: ApiList<News> = { result: { Qtd: 50, Page: 1, Total: 9, Data: [
