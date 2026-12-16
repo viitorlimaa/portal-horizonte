@@ -1,5 +1,6 @@
 import process from "node:process";
 import type { ApiDetail, ApiList, Resource } from "./types";
+import { ApiPayloadValidationError } from "./validation";
 
 export class ApiRequestError extends Error {
   constructor(
@@ -31,7 +32,11 @@ function isNetworkFailure(error: unknown): boolean {
   );
 }
 
-export async function apiFetch<T>(path: string, fallback: T): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  fallback: T,
+  validate: (payload: unknown) => T,
+): Promise<T> {
   const base = process.env.NEWS_API_URL;
   if (!base) {
     if (process.env.NODE_ENV === "production") {
@@ -68,7 +73,27 @@ export async function apiFetch<T>(path: string, fallback: T): Promise<T> {
         : "Não foi possível carregar este conteúdo.";
     throw new ApiRequestError(message, response.status);
   }
-  return (await response.json()) as T;
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw unavailableError("JSON inválido na resposta");
+    }
+    if (isNetworkFailure(error)) {
+      throw unavailableError("falha ao ler a resposta");
+    }
+    throw error;
+  }
+
+  try {
+    return validate(payload);
+  } catch (error) {
+    if (error instanceof ApiPayloadValidationError) {
+      throw unavailableError("estrutura de resposta inválida");
+    }
+    throw error;
+  }
 }
 
 export function listPath(resource: Resource, page = 1, qtd = 50): string {
