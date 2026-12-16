@@ -1,7 +1,7 @@
 import { apiFetch, listPath, ApiRequestError } from './client'
 import { mockNews, mockVideos, mockPodcasts, mockGalleries } from './mock-data'
 import { activeSorted, searchable } from './normalize'
-import { isResourceItem, validateApiDetail, validateApiList } from './validation'
+import { validateApiDetail, validateApiList } from './validation'
 import type { ApiDetail, ApiList, AnyItem, Gallery, News, Podcast, Resource, Video } from './types'
 type ResourceItem<R extends Resource> = ({news:News;videos:Video;podcasts:Podcast;galleries:Gallery})[R]
 const mocks: { [R in Resource]: ApiList<ResourceItem<R>> } = { news: mockNews, videos: mockVideos, podcasts: mockPodcasts, galleries: mockGalleries }
@@ -12,9 +12,7 @@ export async function getList<R extends Resource>(
   page = 1,
   qtd = 50,
 ): Promise<ApiList<ResourceItem<R>>> {
-  const isItem = (value: unknown): value is ResourceItem<R> =>
-    isResourceItem(value, resource)
-  const validate = (value: unknown) => validateApiList(value, isItem)
+  const validate = (value: unknown) => validateApiList(value, resource)
   const data = await apiFetch(listPath(resource, page, qtd), mocks[resource], validate)
   return {
     ...data,
@@ -32,11 +30,9 @@ export async function getDetail<R extends Resource>(
   resource: R,
   id: number,
 ): Promise<ResourceItem<R> | null> {
-  const isItem = (value: unknown): value is ResourceItem<R> =>
-    isResourceItem(value, resource)
-  const fallbackItem = mocks[resource].result.Data.find(isItem)
+  const fallbackItem = mocks[resource].result.Data.find((item) => item.id === id)
   const fallback = fallbackItem ? { result: fallbackItem } : null
-  const validate = (value: unknown) => validateApiDetail(value, isItem)
+  const validate = (value: unknown) => validateApiDetail(value, resource)
 
   try {
     const result = await apiFetch<ApiDetail<ResourceItem<R>> | null>(

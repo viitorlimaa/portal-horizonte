@@ -1,3 +1,5 @@
+import allowedImageHosts from './lib/api/allowed-image-hosts.json' with { type: 'json' }
+
 /** @type {import('next').NextConfig} */
 const imageBase = process.env.NEWS_IMAGE_BASE_URL
 let imageBasePattern
@@ -19,10 +21,7 @@ const nextConfig = {
   },
   images: {
     remotePatterns: [
-      { protocol: 'https', hostname: 'thumb.mais.uol.com.br' },
-      { protocol: 'https', hostname: 'pubimg.band.uol.com.br' },
-      { protocol: 'https', hostname: 'picsum.photos' },
-      { protocol: 'https', hostname: 'images.unsplash.com' },
+      ...allowedImageHosts.map((hostname) => ({ protocol: 'https', hostname })),
       ...(imageBasePattern ? [imageBasePattern] : []),
     ],
   },
