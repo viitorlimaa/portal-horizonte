@@ -33,7 +33,18 @@ function isNetworkFailure(error: unknown): boolean {
 
 export async function apiFetch<T>(path: string, fallback: T): Promise<T> {
   const base = process.env.NEWS_API_URL;
-  if (!base) return useFallback(fallback, "NEWS_API_URL não configurada");
+  if (!base) {
+    if (process.env.NODE_ENV === "production") {
+      console.warn(
+        "[api] NEWS_API_URL não configurada em produção; solicitação indisponível.",
+      );
+      throw new ApiRequestError(
+        "O serviço está temporariamente indisponível. Tente novamente.",
+        503,
+      );
+    }
+    return useFallback(fallback, "NEWS_API_URL não configurada");
+  }
 
   let response: Response;
   try {

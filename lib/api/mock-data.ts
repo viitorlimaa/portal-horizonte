@@ -1,5 +1,5 @@
 import type { ApiList, News, Video, Podcast, Gallery } from "./types";
-// Dados de demonstração são usados apenas quando NEWS_API_URL não está configurada.
+// Dados de demonstração são usados apenas em desenvolvimento/demonstração sem NEWS_API_URL.
 const img = (id: number) => `https://picsum.photos/seed/folha-${id}/1200/800`;
 const common = (
   id: number,
