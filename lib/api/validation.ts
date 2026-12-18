@@ -1,6 +1,7 @@
 import process from "node:process";
 import { z } from "zod";
 import allowedImageHosts from "./allowed-image-hosts.json";
+import allowedMediaHosts from "./allowed-media-hosts.json";
 import type {
   ApiDetail,
   ApiList,
@@ -98,12 +99,16 @@ function isAllowedImageSource(value: string): boolean {
   }
 }
 
-function isHttpMediaUrl(value: string): boolean {
+function isAllowedMediaUrl(
+  value: string,
+  resource: "videos" | "podcasts",
+): boolean {
   try {
     const url = new URL(value);
     return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      url.hostname.length > 0 &&
+      url.protocol === "https:" &&
+      allowedMediaHosts[resource].includes(url.hostname) &&
+      !url.port &&
       !url.username &&
       !url.password
     );
@@ -114,7 +119,6 @@ function isHttpMediaUrl(value: string): boolean {
 
 const nonEmptyStringSchema = z.string().refine((value) => value.trim().length > 0);
 const imageSourceSchema = nonEmptyStringSchema.refine(isAllowedImageSource);
-const mediaUrlSchema = z.string().url().refine(isHttpMediaUrl);
 const publicationDateSchema = nonEmptyStringSchema.refine(isValidDate);
 
 const coreItemSchema = z
@@ -136,12 +140,12 @@ const newsSchema = coreItemSchema.extend({
 });
 
 const videoSchema = coreItemSchema.extend({
-  url: mediaUrlSchema,
+  url: z.string().url().refine((value) => isAllowedMediaUrl(value, "videos")),
   duracao: nonEmptyStringSchema,
 });
 
 const podcastSchema = coreItemSchema.extend({
-  url: mediaUrlSchema,
+  url: z.string().url().refine((value) => isAllowedMediaUrl(value, "podcasts")),
   duracao: nonEmptyStringSchema,
 });
 
