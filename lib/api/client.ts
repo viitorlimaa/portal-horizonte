@@ -11,7 +11,7 @@ export class ApiRequestError extends Error {
     this.name = "ApiRequestError";
   }
 }
-function useFallback<T>(fallback: T, reason: string): T {
+function fallbackWithWarning<T>(fallback: T, reason: string): T {
   console.warn(`[api] Usando dados de demonstração como fallback: ${reason}.`);
   return fallback;
 }
@@ -56,7 +56,7 @@ export async function apiFetch<T>(
         503,
       );
     }
-    return useFallback(fallback, "NEWS_API_URL não configurada");
+    return fallbackWithWarning(fallback, "NEWS_API_URL não configurada");
   }
 
   let response: Response;
@@ -65,14 +65,20 @@ export async function apiFetch<T>(
       signal: AbortSignal.timeout(8000),
       next: { revalidate: 60 },
     };
-    response = await fetch(`${base.replace(/\/$/, "")}/api/v1${path}`, requestInit);
+    response = await fetch(
+      `${base.replace(/\/$/, "")}/api/v1${path}`,
+      requestInit,
+    );
   } catch (error) {
     if (!isNetworkFailure(error)) throw error;
     throw unavailableError("falha de rede ou timeout");
   }
 
   if (response.status >= 500 && response.status < 600) {
-    throw unavailableError(`resposta 5xx (${response.status})`, response.status);
+    throw unavailableError(
+      `resposta 5xx (${response.status})`,
+      response.status,
+    );
   }
   if (!response.ok) {
     const message =

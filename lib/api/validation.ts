@@ -63,11 +63,7 @@ function isAllowedImageUrl(value: string): boolean {
     if (allowedImageHosts.includes(url.hostname) && !url.port) return true;
 
     const base = getImageBase();
-    if (
-      !base ||
-      url.hostname !== base.hostname ||
-      url.port !== base.port
-    ) {
+    if (!base || url.hostname !== base.hostname || url.port !== base.port) {
       return false;
     }
 
@@ -117,7 +113,9 @@ function isAllowedMediaUrl(
   }
 }
 
-const nonEmptyStringSchema = z.string().refine((value) => value.trim().length > 0);
+const nonEmptyStringSchema = z
+  .string()
+  .refine((value) => value.trim().length > 0);
 const imageSourceSchema = nonEmptyStringSchema.refine(isAllowedImageSource);
 const publicationDateSchema = nonEmptyStringSchema.refine(isValidDate);
 
@@ -140,12 +138,18 @@ const newsSchema = coreItemSchema.extend({
 });
 
 const videoSchema = coreItemSchema.extend({
-  url: z.string().url().refine((value) => isAllowedMediaUrl(value, "videos")),
+  url: z
+    .string()
+    .url()
+    .refine((value) => isAllowedMediaUrl(value, "videos")),
   duracao: nonEmptyStringSchema,
 });
 
 const podcastSchema = coreItemSchema.extend({
-  url: z.string().url().refine((value) => isAllowedMediaUrl(value, "podcasts")),
+  url: z
+    .string()
+    .url()
+    .refine((value) => isAllowedMediaUrl(value, "podcasts")),
   duracao: nonEmptyStringSchema,
 });
 
@@ -186,12 +190,16 @@ const apiListSchema = z
   })
   .passthrough();
 
-const apiDetailSchema = z
-  .object({ result: z.unknown() })
-  .passthrough();
+const apiDetailSchema = z.object({ result: z.unknown() }).passthrough();
 
-export function validateApiList(value: unknown, resource: "news"): ApiList<News>;
-export function validateApiList(value: unknown, resource: "videos"): ApiList<Video>;
+export function validateApiList(
+  value: unknown,
+  resource: "news",
+): ApiList<News>;
+export function validateApiList(
+  value: unknown,
+  resource: "videos",
+): ApiList<Video>;
 export function validateApiList(
   value: unknown,
   resource: "podcasts",
