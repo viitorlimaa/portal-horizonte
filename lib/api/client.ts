@@ -1,6 +1,6 @@
 import process from "node:process";
+import { ZodError } from "zod";
 import type { ApiDetail, ApiList, Resource } from "./types";
-import { ApiPayloadValidationError } from "./validation";
 
 export class ApiRequestError extends Error {
   constructor(
@@ -11,7 +11,7 @@ export class ApiRequestError extends Error {
     this.name = "ApiRequestError";
   }
 }
-function useFallback<T>(fallback: T, reason: string): T {
+function fallbackWithWarning<T>(fallback: T, reason: string): T {
   console.warn(`[api] Usando dados de demonstração como fallback: ${reason}.`);
   return fallback;
 }
@@ -21,6 +21,14 @@ function unavailableError(reason: string, status = 503): ApiRequestError {
   return new ApiRequestError(
     "O serviço está temporariamente indisponível. Tente novamente.",
     status,
+  );
+}
+
+function invalidContractError(reason: string): ApiRequestError {
+  console.warn(`[api] Contrato da API inválido: ${reason}.`);
+  return new ApiRequestError(
+    "O serviço está temporariamente indisponível. Tente novamente.",
+    503,
   );
 }
 
@@ -48,7 +56,7 @@ export async function apiFetch<T>(
         503,
       );
     }
-    return useFallback(fallback, "NEWS_API_URL não configurada");
+    return fallbackWithWarning(fallback, "NEWS_API_URL não configurada");
   }
 
   let response: Response;
@@ -57,14 +65,20 @@ export async function apiFetch<T>(
       signal: AbortSignal.timeout(8000),
       next: { revalidate: 60 },
     };
-    response = await fetch(`${base.replace(/\/$/, "")}/api/v1${path}`, requestInit);
+    response = await fetch(
+      `${base.replace(/\/$/, "")}/api/v1${path}`,
+      requestInit,
+    );
   } catch (error) {
     if (!isNetworkFailure(error)) throw error;
     throw unavailableError("falha de rede ou timeout");
   }
 
   if (response.status >= 500 && response.status < 600) {
-    throw unavailableError(`resposta 5xx (${response.status})`, response.status);
+    throw unavailableError(
+      `resposta 5xx (${response.status})`,
+      response.status,
+    );
   }
   if (!response.ok) {
     const message =
@@ -78,7 +92,7 @@ export async function apiFetch<T>(
     payload = await response.json();
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw unavailableError("JSON inválido na resposta");
+      throw invalidContractError("JSON malformado");
     }
     if (isNetworkFailure(error)) {
       throw unavailableError("falha ao ler a resposta");
@@ -89,8 +103,8 @@ export async function apiFetch<T>(
   try {
     return validate(payload);
   } catch (error) {
-    if (error instanceof ApiPayloadValidationError) {
-      throw unavailableError("estrutura de resposta inválida");
+    if (error instanceof ZodError) {
+      throw invalidContractError("estrutura de resposta inválida");
     }
     throw error;
   }

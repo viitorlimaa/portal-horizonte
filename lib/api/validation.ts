@@ -1,11 +1,13 @@
 import process from "node:process";
+import { z } from "zod";
+import allowedImageHosts from "./allowed-image-hosts.json";
+import allowedMediaHosts from "./allowed-media-hosts.json";
 import type {
   ApiDetail,
   ApiList,
-  CoreItem,
+  AnyItem,
   Gallery,
   News,
-  Picture,
   Podcast,
   Resource,
   Video,
@@ -18,29 +20,8 @@ type ResourceItem<R extends Resource> = {
   galleries: Gallery;
 }[R];
 
-export class ApiPayloadValidationError extends Error {
-  constructor() {
-    super("API response did not match its contract");
-    this.name = "ApiPayloadValidationError";
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0;
-}
-
-function isSafeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value);
-}
-
-function isValidDate(value: unknown): value is string {
-  if (!isNonEmptyString(value) || !Number.isFinite(Date.parse(value))) {
-    return false;
-  }
+function isValidDate(value: string): boolean {
+  if (!Number.isFinite(Date.parse(value))) return false;
   const dateParts = /^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(value);
   if (!dateParts) return true;
 
@@ -55,13 +36,75 @@ function isValidDate(value: unknown): value is string {
   );
 }
 
-function isHttpUrl(value: unknown): value is string {
-  if (!isNonEmptyString(value)) return false;
+function getImageBase(): URL | null {
+  const configured = process.env.NEWS_IMAGE_BASE_URL;
+  if (!configured) return null;
+
+  try {
+    const url = new URL(configured);
+    return url.protocol === "https:" && url.hostname ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedImageUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname ||
+      url.username ||
+      url.password
+    ) {
+      return false;
+    }
+
+    if (allowedImageHosts.includes(url.hostname) && !url.port) return true;
+
+    const base = getImageBase();
+    if (!base || url.hostname !== base.hostname || url.port !== base.port) {
+      return false;
+    }
+
+    const basePath = base.pathname.replace(/\/+$/, "");
+    return !basePath || url.pathname.startsWith(`${basePath}/`);
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedImageSource(value: string): boolean {
+  if (/[\u0000-\u001f]/.test(value)) return false;
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
+  if (/^[a-z][a-z\d+.-]*:/i.test(value) || value.startsWith("//")) {
+    return isAllowedImageUrl(value);
+  }
+
+  const base = getImageBase();
+  const configured = process.env.NEWS_IMAGE_BASE_URL;
+  if (!base || !configured) return false;
+
+  try {
+    const url = new URL(
+      `${configured.replace(/\/+$/, "")}/${value.replace(/^\/+/, "")}`,
+    );
+    return isAllowedImageUrl(url.href);
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedMediaUrl(
+  value: string,
+  resource: "videos" | "podcasts",
+): boolean {
   try {
     const url = new URL(value);
     return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      url.hostname.length > 0 &&
+      url.protocol === "https:" &&
+      allowedMediaHosts[resource].includes(url.hostname) &&
+      !url.port &&
       !url.username &&
       !url.password
     );
@@ -70,144 +113,160 @@ function isHttpUrl(value: unknown): value is string {
   }
 }
 
-function isImageSource(value: unknown): value is string {
-  if (!isNonEmptyString(value)) return false;
-  if (/^[a-z][a-z\d+.-]*:/i.test(value) || value.startsWith("//")) {
-    return isHttpUrl(value);
-  }
-  return !/[\u0000-\u001f]/.test(value);
-}
+const nonEmptyStringSchema = z
+  .string()
+  .refine((value) => value.trim().length > 0);
+const imageSourceSchema = nonEmptyStringSchema.refine(isAllowedImageSource);
+const publicationDateSchema = nonEmptyStringSchema.refine(isValidDate);
 
-function isGalleryImageSource(value: unknown): value is string {
-  if (!isImageSource(value)) return false;
-  if (/^https?:\/\//i.test(value)) return true;
-  if (value.startsWith("/")) return !value.startsWith("//");
-  try {
-    return new URL(process.env.NEWS_IMAGE_BASE_URL ?? "").protocol === "https:";
-  } catch {
-    return false;
-  }
-}
+const coreItemSchema = z
+  .object({
+    id: z.number().int().positive(),
+    titulo: nonEmptyStringSchema,
+    texto: nonEmptyStringSchema,
+    imagem: imageSourceSchema,
+    dataPublicacao: publicationDateSchema,
+    tags: z.string(),
+    link: nonEmptyStringSchema,
+    ativo: z.boolean(),
+  })
+  .passthrough();
 
-function isCoreItem(
+const newsSchema = coreItemSchema.extend({
+  chapeu: nonEmptyStringSchema,
+  autor: nonEmptyStringSchema,
+});
+
+const videoSchema = coreItemSchema.extend({
+  url: z
+    .string()
+    .url()
+    .refine((value) => isAllowedMediaUrl(value, "videos")),
+  duracao: nonEmptyStringSchema,
+});
+
+const podcastSchema = coreItemSchema.extend({
+  url: z
+    .string()
+    .url()
+    .refine((value) => isAllowedMediaUrl(value, "podcasts")),
+  duracao: nonEmptyStringSchema,
+});
+
+const pictureSchema = z
+  .object({
+    thumb: imageSourceSchema,
+    thumbNail: imageSourceSchema,
+    credito: nonEmptyStringSchema,
+    legenda: nonEmptyStringSchema,
+  })
+  .passthrough();
+
+const gallerySchema = coreItemSchema.extend({
+  pictures: z.array(pictureSchema).min(1),
+});
+
+type ResourceSchemas = {
+  [R in Resource]: z.ZodType<ResourceItem<R>>;
+};
+
+const resourceSchemas = {
+  news: newsSchema,
+  videos: videoSchema,
+  podcasts: podcastSchema,
+  galleries: gallerySchema,
+} satisfies ResourceSchemas;
+
+const apiListSchema = z
+  .object({
+    result: z
+      .object({
+        Qtd: z.number().int().positive(),
+        Page: z.number().int().positive(),
+        Total: z.number().int().nonnegative(),
+        Data: z.array(z.unknown()),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+
+const apiDetailSchema = z.object({ result: z.unknown() }).passthrough();
+
+export function validateApiList(
   value: unknown,
-): value is CoreItem & Record<string, unknown> {
-  if (!isRecord(value)) return false;
-  return (
-    isSafeInteger(value.id) &&
-    value.id > 0 &&
-    isNonEmptyString(value.titulo) &&
-    isNonEmptyString(value.texto) &&
-    isImageSource(value.imagem) &&
-    isValidDate(value.dataPublicacao) &&
-    typeof value.tags === "string" &&
-    isNonEmptyString(value.link) &&
-    typeof value.ativo === "boolean"
-  );
-}
-
-export function isNews(value: unknown): value is News {
-  return (
-    isCoreItem(value) &&
-    isNonEmptyString(value.chapeu) &&
-    isNonEmptyString(value.autor)
-  );
-}
-
-export function isVideo(value: unknown): value is Video {
-  return (
-    isCoreItem(value) &&
-    isHttpUrl(value.url) &&
-    isNonEmptyString(value.duracao)
-  );
-}
-
-export function isPodcast(value: unknown): value is Podcast {
-  return (
-    isCoreItem(value) &&
-    isHttpUrl(value.url) &&
-    isNonEmptyString(value.duracao)
-  );
-}
-
-function isPicture(value: unknown): value is Picture {
-  return (
-    isRecord(value) &&
-    isGalleryImageSource(value.thumb) &&
-    isGalleryImageSource(value.thumbNail) &&
-    isNonEmptyString(value.credito) &&
-    isNonEmptyString(value.legenda)
-  );
-}
-
-export function isGallery(value: unknown): value is Gallery {
-  return (
-    isCoreItem(value) &&
-    Array.isArray(value.pictures) &&
-    value.pictures.length > 0 &&
-    value.pictures.every(isPicture)
-  );
-}
-
-export function isResourceItem<R extends Resource>(
+  resource: "news",
+): ApiList<News>;
+export function validateApiList(
+  value: unknown,
+  resource: "videos",
+): ApiList<Video>;
+export function validateApiList(
+  value: unknown,
+  resource: "podcasts",
+): ApiList<Podcast>;
+export function validateApiList(
+  value: unknown,
+  resource: "galleries",
+): ApiList<Gallery>;
+export function validateApiList<R extends Resource>(
   value: unknown,
   resource: R,
-): value is ResourceItem<R> {
-  switch (resource) {
-    case "news":
-      return isNews(value);
-    case "videos":
-      return isVideo(value);
-    case "podcasts":
-      return isPodcast(value);
-    case "galleries":
-      return isGallery(value);
-  }
-  throw new ApiPayloadValidationError();
-}
-
-export function validateApiList<T>(
+): ApiList<ResourceItem<R>>;
+export function validateApiList(
   value: unknown,
-  isItem: (candidate: unknown) => candidate is T,
-): ApiList<T> {
-  if (!isRecord(value) || !isRecord(value.result)) {
-    throw new ApiPayloadValidationError();
-  }
-
-  const { Qtd, Page, Total, Data } = value.result;
-  if (
-    !isSafeInteger(Qtd) ||
-    Qtd <= 0 ||
-    !isSafeInteger(Page) ||
-    Page <= 0 ||
-    !isSafeInteger(Total) ||
-    Total < 0 ||
-    !Array.isArray(Data)
-  ) {
-    throw new ApiPayloadValidationError();
-  }
-
+  resource: Resource,
+): ApiList<AnyItem> {
+  const envelope = apiListSchema.parse(value);
+  const schema = resourceSchemas[resource];
+  const validItems: AnyItem[] = [];
   let discarded = false;
-  const validItems = Data.filter((item): item is T => {
-    const valid = isItem(item);
-    if (!valid) discarded = true;
-    return valid;
-  });
+
+  for (const item of envelope.result.Data) {
+    const parsed = schema.safeParse(item);
+    if (parsed.success) {
+      validItems.push(parsed.data);
+    } else {
+      discarded = true;
+    }
+  }
+
   if (discarded) {
     console.warn("[api] Itens inválidos descartados da lista.");
   }
 
-  return { result: { Qtd, Page, Total, Data: validItems } };
+  return {
+    ...envelope,
+    result: { ...envelope.result, Data: validItems },
+  };
 }
 
-export function validateApiDetail<T>(
+export function validateApiDetail(
   value: unknown,
-  isItem: (candidate: unknown) => candidate is T,
-): ApiDetail<T> {
-  if (!isRecord(value)) {
-    throw new ApiPayloadValidationError();
-  }
-  const result = value.result;
-  if (!isItem(result)) throw new ApiPayloadValidationError();
-  return { result };
+  resource: "news",
+): ApiDetail<News>;
+export function validateApiDetail(
+  value: unknown,
+  resource: "videos",
+): ApiDetail<Video>;
+export function validateApiDetail(
+  value: unknown,
+  resource: "podcasts",
+): ApiDetail<Podcast>;
+export function validateApiDetail(
+  value: unknown,
+  resource: "galleries",
+): ApiDetail<Gallery>;
+export function validateApiDetail<R extends Resource>(
+  value: unknown,
+  resource: R,
+): ApiDetail<ResourceItem<R>>;
+export function validateApiDetail(
+  value: unknown,
+  resource: Resource,
+): ApiDetail<AnyItem> {
+  const envelope = apiDetailSchema.parse(value);
+  return {
+    ...envelope,
+    result: resourceSchemas[resource].parse(envelope.result),
+  };
 }
