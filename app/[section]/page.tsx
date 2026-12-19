@@ -36,7 +36,7 @@ export default async function SectionPage({ params, searchParams }: { params: Pr
 
   const { Data, Total, Qtd } = response.result
   const totalPages = Qtd > 0 ? Math.ceil(Total / Qtd) : 0
-  if (page > totalPages) notFound()
+  if (Total === 0 ? page !== 1 : page > totalPages) notFound()
 
   return <main className="page-shell listing-page">
     <div className="page-heading">
