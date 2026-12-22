@@ -29,6 +29,8 @@
   --muted-foreground: #686b65;
   --border: #deddd5;
   --ring: #174d3b;
+  --font-inter: Arial, Helvetica, sans-serif;
+  --font-serif-family: Georgia, "Times New Roman", serif;
   --font-editorial: var(--font-serif-family), Georgia, "Times New Roman", serif;
 }
 .dark {

@@ -1,14 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Source_Serif_4 } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { Footer, Header } from "@/components/portal";
 import "./globals.css";
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-serif-family",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -38,7 +31,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
-      <body className={`${inter.variable} ${sourceSerif.variable}`}>
+      <body>
         <div className="site-wrap">
           <Header />
           {children}
