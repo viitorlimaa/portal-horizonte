@@ -42,3 +42,38 @@ jobs:
 
       - name: Check formatting
         run: pnpm format:check
+
+      - name: Build with local API fixture
+        env:
+          NEWS_API_URL: http://127.0.0.1:4173
+        run: |
+          set -euo pipefail
+
+          node scripts/ci-api-fixture.mjs &
+          fixture_pid=$!
+          cleanup_fixture() {
+            kill "$fixture_pid" 2>/dev/null || true
+            wait "$fixture_pid" 2>/dev/null || true
+          }
+          trap cleanup_fixture EXIT
+
+          fixture_ready=false
+          for _ in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4173/health >/dev/null; then
+              fixture_ready=true
+              break
+            fi
+            if ! kill -0 "$fixture_pid" 2>/dev/null; then
+              echo "CI API fixture exited before becoming ready." >&2
+              wait "$fixture_pid" || true
+              exit 1
+            fi
+            sleep 1
+          done
+
+          if [ "$fixture_ready" != true ]; then
+            echo "CI API fixture did not become ready within 30 seconds." >&2
+            exit 1
+          fi
+
+          pnpm build
