@@ -765,6 +765,10 @@ button {
   height: 38px;
   margin-top: 14px;
 }
+.card-audio-embed {
+  height: 152px;
+  border: 0;
+}
 .media-grid-galleries {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
@@ -840,8 +844,13 @@ button {
   margin: 0;
   font-size: 26px;
 }
-.audio-controls audio {
+.audio-controls audio,
+.audio-controls iframe {
   width: 100%;
+}
+.audio-controls iframe {
+  height: 152px;
+  border: 0;
 }
 .audio-controls > span {
   font-size: 12px;

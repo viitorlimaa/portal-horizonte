@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { Search, Sun, Moon, ArrowUpRight, Clock3, Play } from "lucide-react";
 import type { AnyItem, News, Video, Podcast, Gallery } from "@/lib/api/types";
-import { normalizeTags, normalizeDuration } from "@/lib/api/normalize";
+import {
+  normalizeDuration,
+  normalizeSpotifyEmbedUrl,
+  normalizeTags,
+} from "@/lib/api/normalize";
 export function SafeImage({
   src,
   alt,
@@ -151,6 +155,10 @@ export function MediaCard({
 }) {
   const title = item.titulo;
   const duration = "duracao" in item ? normalizeDuration(item.duracao) : null;
+  const podcastUrl = type === "podcasts" && "url" in item ? item.url : null;
+  const spotifyEmbedUrl = podcastUrl
+    ? normalizeSpotifyEmbedUrl(podcastUrl)
+    : null;
   return (
     <article className="media-card">
       <Link href={mediaHref(type, item.id)} className="card-image">
@@ -173,17 +181,26 @@ export function MediaCard({
         <p className="card-meta">
           <DateLabel date={item.dataPublicacao} />
         </p>
-        {type === "podcasts" && "url" in item && (
-          <audio
-            className="card-audio"
-            controls
-            preload="none"
-            src={item.url}
-            aria-label={`Ouvir ${title}`}
-          >
-            Seu navegador não suporta áudio.
-          </audio>
-        )}
+        {podcastUrl &&
+          (spotifyEmbedUrl ? (
+            <iframe
+              className="card-audio card-audio-embed"
+              src={spotifyEmbedUrl}
+              title={`Ouvir ${title} no Spotify`}
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+            />
+          ) : (
+            <audio
+              className="card-audio"
+              controls
+              preload="none"
+              src={podcastUrl}
+              aria-label={`Ouvir ${title}`}
+            >
+              Seu navegador não suporta áudio.
+            </audio>
+          ))}
       </div>
     </article>
   );

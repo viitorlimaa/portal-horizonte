@@ -35,10 +35,34 @@ const payloads = [
     },
   },
   {
+    resource: "videos",
+    item: {
+      ...coreItem,
+      url: "https://www.youtube.com/watch?v=example",
+      duracao: "2:30",
+    },
+  },
+  {
+    resource: "videos",
+    item: {
+      ...coreItem,
+      url: "https://youtu.be/example",
+      duracao: "2:30",
+    },
+  },
+  {
     resource: "podcasts",
     item: {
       ...coreItem,
       url: "https://www.soundhelix.com/audio.mp3",
+      duracao: "12:00",
+    },
+  },
+  {
+    resource: "podcasts",
+    item: {
+      ...coreItem,
+      url: "https://open.spotify.com/episode/example",
       duracao: "12:00",
     },
   },

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   activeSorted,
   normalizeDuration,
+  normalizeSpotifyEmbedUrl,
   normalizeTags,
+  normalizeVideoUrl,
 } from "../../lib/api/normalize";
 import type { CoreItem } from "../../lib/api/types";
 
@@ -23,6 +25,56 @@ describe("normalizeDuration", () => {
     ["invalid", "invalid"],
   ])("normalizes %s", (value, expected) => {
     expect(normalizeDuration(value)).toBe(expected);
+  });
+});
+
+describe("normalizeVideoUrl", () => {
+  it.each([
+    [
+      "https://youtube.com/watch?v=video-id",
+      "https://youtube.com/embed/video-id",
+    ],
+    [
+      "https://youtu.be/video-id?t=30",
+      "https://youtube.com/embed/video-id?t=30",
+    ],
+    [
+      "https://www.youtube.com/shorts/video-id",
+      "https://www.youtube.com/embed/video-id",
+    ],
+  ])("converts %s to an embed URL", (value, expected) => {
+    expect(normalizeVideoUrl(value)).toBe(expected);
+  });
+
+  it("leaves other providers and existing embed URLs unchanged", () => {
+    expect(normalizeVideoUrl("https://player.mais.uol.com.br/video.mp4")).toBe(
+      "https://player.mais.uol.com.br/video.mp4",
+    );
+    expect(normalizeVideoUrl("https://www.youtube.com/embed/video-id")).toBe(
+      "https://www.youtube.com/embed/video-id",
+    );
+  });
+});
+
+describe("normalizeSpotifyEmbedUrl", () => {
+  it("converts Spotify episode links and preserves existing embeds", () => {
+    expect(
+      normalizeSpotifyEmbedUrl("https://open.spotify.com/episode/episode-id"),
+    ).toBe("https://open.spotify.com/embed/episode/episode-id");
+    expect(
+      normalizeSpotifyEmbedUrl(
+        "https://open.spotify.com/embed/episode/episode-id",
+      ),
+    ).toBe("https://open.spotify.com/embed/episode/episode-id");
+  });
+
+  it("returns null for direct audio sources and unapproved hosts", () => {
+    expect(
+      normalizeSpotifyEmbedUrl("https://www.soundhelix.com/audio.mp3"),
+    ).toBeNull();
+    expect(
+      normalizeSpotifyEmbedUrl("https://spotify.example/episode/episode-id"),
+    ).toBeNull();
   });
 });
 

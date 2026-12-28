@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDetail, getNews } from "@/lib/api/queries";
-import { normalizeDuration, normalizeTags } from "@/lib/api/normalize";
+import {
+  normalizeDuration,
+  normalizeSpotifyEmbedUrl,
+  normalizeTags,
+  normalizeVideoUrl,
+} from "@/lib/api/normalize";
 import { GalleryViewer } from "@/components/gallery-viewer";
 import { ArticleBody, ArticleCard, SafeImage, Tags } from "@/components/portal";
 
@@ -77,6 +82,9 @@ export default async function DetailPage(props: RouteProps) {
   const isVideo = config.resource === "videos";
   const isPodcast = config.resource === "podcasts";
   const isGallery = config.resource === "galleries";
+  const videoUrl = isVideo && mediaUrl ? normalizeVideoUrl(mediaUrl) : mediaUrl;
+  const spotifyEmbedUrl =
+    isPodcast && mediaUrl ? normalizeSpotifyEmbedUrl(mediaUrl) : null;
   const sourceLabel = isVideo
     ? "Assistir na fonte"
     : isPodcast
@@ -126,9 +134,9 @@ export default async function DetailPage(props: RouteProps) {
                   alt={`Miniatura de ${item.titulo}`}
                 />
               </div>
-              {mediaUrl && (
+              {videoUrl && (
                 <iframe
-                  src={mediaUrl}
+                  src={videoUrl}
                   title={`Vídeo: ${item.titulo}`}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
@@ -151,7 +159,14 @@ export default async function DetailPage(props: RouteProps) {
             </div>
             <div className="audio-controls">
               <h2 className="serif">Ouça este episódio</h2>
-              {mediaUrl && (
+              {spotifyEmbedUrl ? (
+                <iframe
+                  src={spotifyEmbedUrl}
+                  title={`Ouvir ${item.titulo} no Spotify`}
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  loading="lazy"
+                />
+              ) : mediaUrl ? (
                 <audio
                   controls
                   preload="metadata"
@@ -160,7 +175,7 @@ export default async function DetailPage(props: RouteProps) {
                 >
                   Seu navegador não suporta áudio.
                 </audio>
-              )}
+              ) : null}
               {duration && <span>Duração: {duration}</span>}
               <SourceLink href={item.link} label={sourceLabel} />
             </div>

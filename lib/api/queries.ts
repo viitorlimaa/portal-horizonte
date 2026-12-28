@@ -18,6 +18,7 @@ type ResourceItem<R extends Resource> = {
   podcasts: Podcast;
   galleries: Gallery;
 }[R];
+type ListedPage<T> = ApiList<T> & { visibleCount: number };
 const mocks: { [R in Resource]: ApiList<ResourceItem<R>> } = {
   news: mockNews,
   videos: mockVideos,
@@ -55,18 +56,20 @@ export async function getList<R extends Resource>(
   resource: R,
   page = 1,
   qtd = 50,
-): Promise<ApiList<ResourceItem<R>>> {
+): Promise<ListedPage<ResourceItem<R>>> {
   const validate = (value: unknown) => validateApiList(value, resource);
   const data = await apiFetch(
     listPath(resource, page, qtd),
     mocks[resource],
     validate,
   );
+  const visibleData = activeSorted(data.result.Data).map(withResolvedImages);
   return {
     ...data,
+    visibleCount: visibleData.length,
     result: {
       ...data.result,
-      Data: activeSorted(data.result.Data).map(withResolvedImages),
+      Data: visibleData,
     },
   };
 }
