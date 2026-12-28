@@ -139,6 +139,22 @@ describe("allowed image and media hosts", () => {
     expect(() => validateApiDetail({ result: invalid }, "news")).toThrow();
   });
 
+  it.each(["image-cdn-fa.spotifycdn.com", "image-cdn-ak.spotifycdn.com"])(
+    "accepts Spotify cover images from %s",
+    (host) => {
+      const podcast = {
+        ...coreItem,
+        imagem: `https://${host}/image/cover-id`,
+        url: "https://open.spotify.com/episode/example",
+        duracao: "12:00",
+      };
+
+      expect(() =>
+        validateApiDetail({ result: podcast }, "podcasts"),
+      ).not.toThrow();
+    },
+  );
+
   it.each([
     ["videos", "https://not-allowed.example/video.mp4"],
     ["podcasts", "http://www.soundhelix.com/audio.mp3"],
