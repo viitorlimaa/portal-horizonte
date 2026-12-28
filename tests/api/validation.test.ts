@@ -38,6 +38,7 @@ const payloads = [
     resource: "videos",
     item: {
       ...coreItem,
+      imagem: "https://i.ytimg.com/vi/example/hqdefault.jpg",
       url: "https://www.youtube.com/watch?v=example",
       duracao: "2:30",
     },
