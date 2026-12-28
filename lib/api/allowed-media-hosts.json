@@ -1,4 +1,9 @@
 {
-  "videos": ["player.mais.uol.com.br"],
-  "podcasts": ["www.soundhelix.com"]
+  "videos": [
+    "player.mais.uol.com.br",
+    "youtube.com",
+    "www.youtube.com",
+    "youtu.be"
+  ],
+  "podcasts": ["www.soundhelix.com", "open.spotify.com"]
 }

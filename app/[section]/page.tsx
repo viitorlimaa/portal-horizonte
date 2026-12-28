@@ -69,7 +69,7 @@ export default async function SectionPage({
           HORIZONTE · {selected.title.toLocaleUpperCase("pt-BR")}
         </span>
         <h1 className="serif">{selected.title}</h1>
-        <p>{Total} conteúdos para descobrir</p>
+        <p>{response.visibleCount} conteúdos nesta página</p>
       </div>
       <ItemGrid items={Data} type={selected.resource} />
       <Pagination page={page} totalPages={totalPages} base={`/${section}`} />
